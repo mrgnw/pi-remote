@@ -30,6 +30,23 @@ const MIME: Record<string, string> = {
 
 /** Shared access token — set by index.ts from the discovery service. */
 let ACCESS_TOKEN = "";
+
+const TRUSTED_HOSTS = new Set<string>(
+	(process.env.PI_REMOTE_TRUSTED_HOSTS || "").split(",").map(h => h.trim().toLowerCase()).filter(Boolean)
+);
+if (!process.env.PI_REMOTE_REQUIRE_TOKEN) {
+	TRUSTED_HOSTS.add("localhost");
+	TRUSTED_HOSTS.add("127.0.0.1");
+}
+
+export function addTrustedHost(h: string): void {
+	if (h && !process.env.PI_REMOTE_REQUIRE_TOKEN) TRUSTED_HOSTS.add(h.toLowerCase());
+}
+
+export function isAuthSkipped(req: import("node:http").IncomingMessage): boolean {
+	const host = (req.headers.host || "").split(":")[0].toLowerCase();
+	return TRUSTED_HOSTS.has(host) || TRUSTED_HOSTS.has("*");
+}
 export function setAccessToken(token: string): void {
 	ACCESS_TOKEN = token;
 }
@@ -124,7 +141,7 @@ async function handleRequest(
 	const isStaticAsset = url.startsWith("/assets/") || url === "/favicon.ico";
 	const isSpaPage = url === "/" || url === "/index.html";
 
-	if (!isStaticAsset && !isSpaPage) {
+	if (!isStaticAsset && !isSpaPage && !isAuthSkipped(req)) {
 		const urlToken = parsedUrl.searchParams.get("token");
 		if (urlToken !== ACCESS_TOKEN) {
 			res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });

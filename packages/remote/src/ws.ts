@@ -9,7 +9,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { type WebSocket, WebSocketServer } from "ws";
 import { getOutputBuffer, getPtyState, onPtyData, onPtyExit, resizePty, writeToPty } from "./pty.js";
-import { getAccessToken } from "./server.js";
+import { getAccessToken, isAuthSkipped } from "./server.js";
 
 interface ClientSize {
 	cols: number;
@@ -54,9 +54,9 @@ export function setupTerminalWebSocket(httpServer: Server): void {
 	httpServer.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
 		const parsed = new URL(req.url ?? "/", `http://${req.headers.host}`);
 		if (parsed.pathname === "/ws/terminal") {
-			// Require valid token for WebSocket connections
+			// Require valid token for WebSocket connections (unless auth is skipped)
 			const token = parsed.searchParams.get("token");
-			if (token !== getAccessToken()) {
+			if (!isAuthSkipped(req) && token !== getAccessToken()) {
 				socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
 				socket.destroy();
 				return;

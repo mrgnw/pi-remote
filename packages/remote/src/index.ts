@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { DISCOVERY_PORT } from "./discovery.js";
 import { killPty, onPtyExit, spawnInPty } from "./pty.js";
 import {
+	addTrustedHost,
 	getAccessToken,
 	getLocalUrl,
 	getPort,
@@ -201,6 +202,7 @@ export async function startRemote(options: RemoteOptions = {}): Promise<() => vo
 		const hostname = getTailscaleHostname(tsBin);
 		process.stderr.write(`\x1b[1;35m[tailscale]\x1b[0m hostname: ${hostname ?? "not found"}\n`);
 		if (hostname) {
+			addTrustedHost(hostname);
 			const serveCmd = `${JSON.stringify(tsBin)} serve --bg --https 443 --set-path ${JSON.stringify(tsServePath)} http://localhost:${port}`;
 			process.stderr.write(`\x1b[1;35m[tailscale]\x1b[0m running: ${serveCmd}\n`);
 			const served = tailscaleServe(tsBin, port, tsServePath);
